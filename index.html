@@ -615,7 +615,7 @@ body.pdf-captura .ma-pc-terms:not([hidden]){display:block;break-before:auto;page
   </div>
   <div class="hdr-r">
     <div class="hbadge">CDMX 2026</div>
-    <div class="hbadge" id="ma-version" style="opacity:.75;" title="Versión del cotizador">v29</div>
+    <div class="hbadge" id="ma-version" style="opacity:.75;" title="Versión del cotizador">v30</div>
     <div id="sync-pill" data-st="local" title="Toca para hacer un diagnóstico de sincronización" onclick="ejecutarDiagnostico()" style="cursor:pointer;">◌ Solo local</div>
     <div class="hdate">Folio <strong id="folio">COT-2026-001</strong> &nbsp;|&nbsp; <span id="hoy"></span></div>
   </div>
@@ -651,7 +651,7 @@ body.pdf-captura .ma-pc-terms:not([hidden]){display:block;break-before:auto;page
     <div class="sb-l">Datos del cliente</div>
     <div class="sf"><label>Nombre Comercial</label><input id="c1" placeholder="Ej. Restaurante El Patio" oninput="rdDatos();checkBtnGuardarCliente()"></div>
     <div class="sf"><label>Domicilio</label><input id="c2" placeholder="Calle, Colonia, Alcaldía" oninput="rdDatos();_programarRecalculoPaquete()"></div>
-    <div class="sf"><label>Giro / Superficie</label><input id="c3" placeholder="Ej. Bar, Restaurante, 450 m²…" oninput="rdDatos();_actualizarVbPorSuperficie();_programarRecalculoPaquete()"></div>
+    <div class="sf"><label>Giro / Superficie</label><input id="c3" placeholder="Ej. Bar, Restaurante, 450 m²…" oninput="rdDatos();_actualizarVbPorSuperficie();_programarRecalculoPaquete()" onchange="_actualizarVbPorSuperficie(true)"></div>
     <div class="sf"><label>Aforo (personas)</label><input id="c9" type="number" min="0" step="1" inputmode="numeric" placeholder="Ej. 85" oninput="rdDatos();_programarRecalculoPaquete()"></div>
     <div class="sf"><label>Solicitante del Servicio</label><input id="c4" placeholder="Nombre del representante"></div>
     <div class="sf"><label>Teléfono de contacto</label><input id="c5" placeholder="55 XXXX XXXX"></div>
@@ -1306,13 +1306,31 @@ let __autoCfg={
 let __autoTimer=null;
 
 function _normAuto(s){return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();}
+function _leerSuperficieM2(valor){
+  const txt=String(valor||"").trim();
+  const cantidad=String.raw`(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)*)`;
+  const unidad=String.raw`(?:m\s*(?:²|\^\s*2|2)|m\s+cuadrados?|mts?\.?(?:\s*(?:²|\^\s*2|2)|\s+cuadrados?)?|metros?(?:\s+cuadrados?)?|m\.?)(?![\p{L}\d²^])`;
+  const conUnidad=txt.match(new RegExp("(?<![\\d.,+-])("+cantidad+")\\s*"+unidad,"iu"));
+  const soloNumero=txt.match(new RegExp("^("+cantidad+")$","u"));
+  // Permitir «Restaurante 250», sin adivinar si hay otros números en el giro.
+  const alFinal=txt.match(new RegExp("^([^\\d]+?)\\s+("+cantidad+")$","u"));
+  const bruto=(conUnidad?.[1]||soloNumero?.[1]||alFinal?.[2]||"").replace(/[ \u00a0\u202f]/g,"");
+  if(!bruto)return 0;
+  let limpio=bruto;
+  if(bruto.includes(",")&&bruto.includes(".")){
+    limpio=bruto.lastIndexOf(",")>bruto.lastIndexOf(".")
+      ?bruto.replace(/\./g,"").replace(",",".")
+      :bruto.replace(/,/g,"");
+  }else if(/^\d{1,3}(?:,\d{3})+$/.test(bruto)){
+    limpio=bruto.replace(/,/g,"");
+  }else{
+    limpio=bruto.replace(",",".");
+  }
+  const n=Number(limpio);
+  return Number.isFinite(n)&&n>0?n:0;
+}
 function _m2Actual(){
-  const txt=String(document.getElementById("c3")?.value||"").replace(/,/g,"");
-  let m=txt.match(/(\d+(?:\.\d+)?)\s*(?:m²|m2|mts?\.?|metros?(?:\s+cuadrados)?)/i);
-  if(m)return Number(m[1])||0;
-  // Si c3 solo trae un número, también se acepta.
-  m=txt.trim().match(/^(\d+(?:\.\d+)?)$/);
-  return m?Number(m[1])||0:0;
+  return _leerSuperficieM2(document.getElementById("c3")?.value);
 }
 function _aforoActual(){return Number(document.getElementById("c9")?.value)||0;}
 
@@ -1600,8 +1618,10 @@ function _aplicarVbPorSuperficie(it,m2){
   return it;
 }
 
-function _actualizarVbPorSuperficie(){
+function _actualizarVbPorSuperficie(confirmado=false){
   const m2=_m2Actual();
+  // No tomar el texto incompleto mientras se está editando como superficie cero.
+  if(!m2&&!confirmado)return;
   let cambio=false;
   items.forEach(it=>{
     if(it.id===VB_SUPERFICIE_ID && it._vbM2!==m2){
@@ -2708,6 +2728,7 @@ function fillClient(cl){
   // Ocultar botón guardar (ya es cliente de la BD)
   document.getElementById("wrap-guardar-cliente").style.display="none";
   rdDatos();
+  _actualizarVbPorSuperficie(true);
 }
 
 function clearClient(){
@@ -3318,7 +3339,7 @@ function rdDatos(){
   if(n)html+='<div class="ccr"><label>Nombre Comercial:</label><span class="val">'+n+'</span></div>';
   if(asunto)html+='<div class="ccr"><label>Asunto:</label><span class="val">'+asunto+'</span></div>';
   if(dom)html+='<div class="ccr"><label>Domicilio:</label><span class="val">'+dom+'</span></div>';
-  if(giro)html+='<div class="ccr"><label>Giro / Superficie:</label><span class="val">'+giro+'</span></div>';
+  if(giro)html+='<div class="ccr"><label>Giro / Superficie:</label><span class="val">'+_superficieComoTexto(giro)+'</span></div>';
   if(sol)html+='<div class="ccr"><label>Solicitante:</label><span class="val">'+sol+'</span></div>';
   if(tel)html+='<div class="ccr"><label>Teléfono:</label><span class="val">'+tel+'</span></div>';
   if(email)html+='<div class="ccr"><label>Correo:</label><span class="val">'+email+'</span></div>';
@@ -3408,6 +3429,21 @@ function _bancoHTML(){
     '<div class="pv-banco-r"><label>CLABE:</label><span class="val">0121 80 01 5705777 434</span></div>';
 }
 
+function _superficieComoTexto(s){
+  return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+
+function _confirmarSuperficieEnVista(el){
+  const campo=document.getElementById("c3");
+  const valor=el.textContent.trim();
+  if(!campo||campo.value.trim()===valor)return;
+  campo.value=valor;
+  rdDatos();
+  _actualizarVbPorSuperficie(true);
+  // No reconstruir los demás conceptos ni borrar notas en una cotización editada.
+  buildPreview();
+}
+
 function buildPreview(){
   const _bc=document.getElementById("pv-banco-contenido");
   if(_bc)_bc.innerHTML=_bancoHTML();
@@ -3429,7 +3465,7 @@ function buildPreview(){
   ccHtml+='<div class="pv-ccr"><label>Fecha:</label><span class="val editable" contenteditable="'+( editMode?"true":"false")+'">'+fechaCorta+'</span></div>';
   if(n)ccHtml+='<div class="pv-ccr"><label>Nombre Comercial:</label><span class="val editable" contenteditable="'+( editMode?"true":"false")+'">'+n+'</span></div>';
   if(dom)ccHtml+='<div class="pv-ccr"><label>Domicilio:</label><span class="val editable" contenteditable="'+( editMode?"true":"false")+'">'+dom+'</span></div>';
-  if(giro)ccHtml+='<div class="pv-ccr"><label>Giro / Superficie:</label><span class="val editable" contenteditable="'+( editMode?"true":"false")+'">'+giro+'</span></div>';
+  if(giro)ccHtml+='<div class="pv-ccr"><label>Giro / Superficie:</label><span id="pv-superficie" class="val editable" contenteditable="'+( editMode?"true":"false")+'">'+_superficieComoTexto(giro)+'</span></div>';
   if(asunto)ccHtml+='<div class="pv-ccr"><label>Asunto:</label><span class="val editable" contenteditable="'+( editMode?"true":"false")+'">'+asunto+'</span></div>';
   if(sol)ccHtml+='<div class="pv-ccr"><label>Solicitante:</label><span class="val editable" contenteditable="'+( editMode?"true":"false")+'">'+sol+'</span></div>';
   if(tel)ccHtml+='<div class="pv-ccr"><label>Teléfono:</label><span class="val editable" contenteditable="'+( editMode?"true":"false")+'">'+tel+'</span></div>';
@@ -3441,6 +3477,13 @@ function buildPreview(){
   if(tags.length)ccHtml+='<div class="pv-ccr" style="grid-column:1/-1;"><label>Clasificación:</label><span class="val">'+tags.join(" · ")+'</span></div>';
   ccHtml+='</div>';
   pvcc.innerHTML=ccHtml;
+  const pvSuperficie=pvcc.querySelector("#pv-superficie");
+  if(pvSuperficie){
+    pvSuperficie.addEventListener("blur",()=>_confirmarSuperficieEnVista(pvSuperficie));
+    pvSuperficie.addEventListener("keydown",e=>{
+      if(e.key==="Enter"){e.preventDefault();pvSuperficie.blur();}
+    });
+  }
 
   // Table
   const pvtb=document.getElementById("pv-tbody");
