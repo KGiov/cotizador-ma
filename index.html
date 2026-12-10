@@ -615,7 +615,7 @@ body.pdf-captura .ma-pc-terms:not([hidden]){display:block;break-before:auto;page
   </div>
   <div class="hdr-r">
     <div class="hbadge">CDMX 2026</div>
-    <div class="hbadge" id="ma-version" style="opacity:.75;" title="Versión del cotizador">v28</div>
+    <div class="hbadge" id="ma-version" style="opacity:.75;" title="Versión del cotizador">v29</div>
     <div id="sync-pill" data-st="local" title="Toca para hacer un diagnóstico de sincronización" onclick="ejecutarDiagnostico()" style="cursor:pointer;">◌ Solo local</div>
     <div class="hdate">Folio <strong id="folio">COT-2026-001</strong> &nbsp;|&nbsp; <span id="hoy"></span></div>
   </div>
@@ -651,7 +651,7 @@ body.pdf-captura .ma-pc-terms:not([hidden]){display:block;break-before:auto;page
     <div class="sb-l">Datos del cliente</div>
     <div class="sf"><label>Nombre Comercial</label><input id="c1" placeholder="Ej. Restaurante El Patio" oninput="rdDatos();checkBtnGuardarCliente()"></div>
     <div class="sf"><label>Domicilio</label><input id="c2" placeholder="Calle, Colonia, Alcaldía" oninput="rdDatos();_programarRecalculoPaquete()"></div>
-    <div class="sf"><label>Giro / Superficie</label><input id="c3" placeholder="Ej. Bar, Restaurante, 450 m²…" oninput="rdDatos();_programarRecalculoPaquete()"></div>
+    <div class="sf"><label>Giro / Superficie</label><input id="c3" placeholder="Ej. Bar, Restaurante, 450 m²…" oninput="rdDatos();_actualizarVbPorSuperficie();_programarRecalculoPaquete()"></div>
     <div class="sf"><label>Aforo (personas)</label><input id="c9" type="number" min="0" step="1" inputmode="numeric" placeholder="Ej. 85" oninput="rdDatos();_programarRecalculoPaquete()"></div>
     <div class="sf"><label>Solicitante del Servicio</label><input id="c4" placeholder="Nombre del representante"></div>
     <div class="sf"><label>Teléfono de contacto</label><input id="c5" placeholder="55 XXXX XXXX"></div>
@@ -1582,18 +1582,46 @@ function _conceptosImpactoEconomicos(tipo,m2){
   return [derechos,hon];
 }
 
+const VB_SUPERFICIE_ID="gm_vb_superficie";
+const VB_SUPERFICIE_NOMBRE="Visto bueno de seguridad y operación";
+
+function _tarifaVbPorSuperficie(m2){
+  const area=Number(m2);
+  if(!Number.isFinite(area)||area<50||area>1000)return 0;
+  if(area<=200)return 22500;
+  if(area<=500)return 25500;
+  return 28000;
+}
+
+function _aplicarVbPorSuperficie(it,m2){
+  it._vbM2=m2;
+  it.t=_tarifaVbPorSuperficie(m2);
+  it.detalle=m2>0?m2.toLocaleString("es-MX")+" m²":"";
+  return it;
+}
+
+function _actualizarVbPorSuperficie(){
+  const m2=_m2Actual();
+  let cambio=false;
+  items.forEach(it=>{
+    if(it.id===VB_SUPERFICIE_ID && it._vbM2!==m2){
+      _aplicarVbPorSuperficie(it,m2);
+      cambio=true;
+    }
+  });
+  if(cambio)render();
+}
+
+function _avisoVbPorSuperficie(it){
+  if(it.id!==VB_SUPERFICIE_ID||it.t!==0)return "";
+  return it._vbM2>0?"Importe por definir":"Captura la superficie en Giro / Superficie";
+}
+
 function _vbAutomatico(tipo,m2){
-  let t=0, tLabel="", nota="";
-  if(tipo==="zonal" && m2<100)t=22500;
-  else if(tipo!=="zonal" && m2<100){t=0;nota="No requiere por superficie menor de 100 m²";}
-  else if(m2<=600)t=25500;
-  else if(m2<=1000)t=28000;
-  else {t=0;tLabel="Cotizar con perito";nota="Cotizar con perito";}
-  return _areaItem({
-    id:"auto_"+tipo+"_vb",s:"Apertura "+(tipo==="bajo"?"Bajo Impacto":tipo==="vecinal"?"Impacto Vecinal":"Impacto Zonal"),
-    n:"Visto Bueno de Seguridad y Operación",t:t,tLabel:tLabel,nota:nota,
-    detalle:m2.toLocaleString("es-MX")+" m²"
-  },"giros");
+  return _aplicarVbPorSuperficie(_areaItem({
+    id:VB_SUPERFICIE_ID,s:"Vistos buenos",
+    n:VB_SUPERFICIE_NOMBRE
+  },"giros"),m2);
 }
 
 function _sueloAutomatico(tipo){
@@ -1797,6 +1825,7 @@ function _confirmarPaqueteAuto(){
   __autoCfg.ambientalTipo=document.getElementById("__auto_amb_tipo__").value;
   __autoCfg.ambientalEstudios=Array.from(document.querySelectorAll("#__modal_auto_paquete__ .__auto_est:checked")).map(x=>x.value);
   document.getElementById("__modal_auto_paquete__").style.display="none";
+  _actualizarVbPorSuperficie();
   _aplicarPaqueteAutomatico(true);
   rdDatos();
 }
@@ -1858,6 +1887,7 @@ function _confirmarAmbiental(){
 
 const TAB={
 giros:{l:"Giros Mercantiles",b:"bg",items:[
+{id:VB_SUPERFICIE_ID,s:"Vistos buenos",n:VB_SUPERFICIE_NOMBRE,d:0,t:0,h:0},
 {id:"bi01",s:"Apertura Bajo Impacto",n:"Certificado de Uso de Suelo Digital",d:2104,t:0,h:5000},
 {id:"bi02",s:"Apertura Bajo Impacto",n:"Certificado de Uso de Suelo Físico",d:2104,t:0,h:8000},
 {id:"bi03",s:"Apertura Bajo Impacto",n:"VB Seguridad y Operación 100–450 m²",d:0,t:25500,h:0,nota:"Comisión Armando $500"},
@@ -2781,7 +2811,7 @@ function selA(a){
     const el=document.createElement("div");
     el.className="ti";el.dataset.id=it.id;
     const tot=it.d+it.t+it.h;
-    const ps=it.v?"Por cotizar":(tot>0?"Ref: "+mxn(tot):(it.nota||""));
+    const ps=it.id===VB_SUPERFICIE_ID?"Según superficie":it.v?"Por cotizar":(tot>0?"Ref: "+mxn(tot):(it.nota||""));
     el.innerHTML='<div class="ti-n">'+it.n+'</div><div class="ti-p">'+ps+'</div>';
     // Usar directamente el objeto que se está mostrando. Los servicios
     // agregados o movidos de área pueden existir en la base compartida antes
@@ -2864,6 +2894,7 @@ function doAdd(it){
     _resolverHonorarioAperturaAlAgregar(it);
     return;
   }
+  if(it.id===VB_SUPERFICIE_ID)it=_aplicarVbPorSuperficie({...it},_m2Actual());
   const areaKey=it.aKey||curA||"custom";
   const areaObj=TAB[areaKey]||TAB[curA]||{l:it.al||"Personalizados",b:it.ab||"bj"};
   items.push(Object.assign({},it,{al:it.al||areaObj.l,ab:it.ab||areaObj.b,aKey:areaKey}));
@@ -3156,9 +3187,10 @@ function render(){
       tOriginalHtml='<div style="font-size:10px;color:#aaa;text-decoration:line-through;margin-top:1px;">'+mxn(it.t)+'</div>';
     }
     const dsRaw=it.dLabel||((it.d>0)?mxn(it.d):(it.v?"Variable":"—"));
-    const tsRaw=it.tLabel||((tReal>0)?mxn(tReal):(it.v?"Variable":"—"));
+    const tsRaw=it.tLabel||((tReal>0 || it.id===VB_SUPERFICIE_ID)?mxn(tReal):(it.v?"Variable":"—"));
     const hsRaw=it.hLabel||((it.h>0)?mxn(it.h):(it.v?"Cotizar":"—"));
-    const det=it.detalle?'<div class="cn-d">'+it.detalle+'</div>':"";
+    const detalle=[it.detalle,_avisoVbPorSuperficie(it)].filter(Boolean).join(" · ");
+    const det=detalle?'<div class="cn-d">'+detalle+'</div>':"";
     const firmaId="firma_"+i;
     const notaHtml='<span class="tag-n editable-nota" contenteditable="true" data-idx="'+i+'" style="cursor:text;">'+(it.nota||"+ nota")+'</span>';
     tr.setAttribute("draggable","true");
@@ -3427,9 +3459,10 @@ function buildPreview(){
       tOriginalHtmlPv='<div style="font-size:10px;color:#aaa;text-decoration:line-through;margin-top:1px;">'+mxn(it.t)+'</div>';
     }
     const dsRaw=it.dLabel||((it.d>0)?mxn(it.d):(it.v?"Variable":"—"));
-    const tsRaw=it.tLabel||((tRealPv>0)?mxn(tRealPv):(it.v?"Variable":"—"));
+    const tsRaw=it.tLabel||((tRealPv>0 || it.id===VB_SUPERFICIE_ID)?mxn(tRealPv):(it.v?"Variable":"—"));
     const hsRaw=it.hLabel||((it.h>0)?mxn(it.h):(it.v?"Cotizar":"—"));
-    const det=it.detalle?'<div class="pv-det">'+it.detalle+'</div>':"";
+    const detalle=[it.detalle,_avisoVbPorSuperficie(it)].filter(Boolean).join(" · ");
+    const det=detalle?'<div class="pv-det">'+detalle+'</div>':"";
     const nota='<span class="pv-tag editable-nota-pv" contenteditable="'+editMode+'" data-idx="'+i+'" style="cursor:text;'+(editMode?'':'')+'">'+(it.nota||(editMode?"+ nota":""))+'</span>';
     const firmaId="pvf_"+i;
     const isSigned=(it.signed&&it.signed!=="no")||false;
