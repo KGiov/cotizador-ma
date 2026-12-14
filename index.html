@@ -1334,6 +1334,7 @@ function getTagsClasificacion(){
 // ══════════════════════════════════════════════════════════════
 let __autoCfg={
   suelo:"digital",
+  sueloTramite:"emision",
   ambientalTipo:"mau",
   ambientalEstudios:[]
 };
@@ -1695,16 +1696,24 @@ function _vbAutomatico(tipo,m2){
   },"giros"),m2);
 }
 
+function _actualizarNombreUsoSuelo(it){
+  const modalidad=it._opcion==="fisico"?"Físico":"Digital";
+  it.detalle=modalidad;
+  it.n=it._sueloTramite==="refrendo"?"Refrendo Certificado de uso de suelo":"Certificado de Uso de Suelo "+modalidad;
+  return it;
+}
+
 function _sueloAutomatico(tipo){
-  return _areaItem({
-    id:"auto_"+tipo+"_suelo",s:"Uso de Suelo",n:"Certificado de Uso de Suelo Digital",
-    d:2104,h:5000,
-    detalle:"Digital",
+  const opcion=__autoCfg.suelo==="fisico"?"fisico":"digital";
+  return _actualizarNombreUsoSuelo(_areaItem({
+    id:"auto_"+tipo+"_suelo",s:"Uso de Suelo",
+    d:2104,h:opcion==="fisico"?8000:5000,
     nota:"",
     _selectorTipo:"suelo",
     _impactoTipo:tipo,
-    _opcion:"digital"
-  },"giros");
+    _opcion:opcion,
+    _sueloTramite:__autoCfg.sueloTramite==="refrendo"?"refrendo":"emision"
+  },"giros"));
 }
 
 function _proteccionCivilAuto(tipo,m2,aforo){
@@ -1884,6 +1893,11 @@ function _abrirConfiguradorPaquete(){
               <option value="digital">Digital</option><option value="fisico">Físico</option>
             </select>
           </label>
+          <label style="font-size:10px;color:rgba(255,255,255,.55);display:grid;gap:5px;">TIPO DE TRÁMITE DE USO DE SUELO
+            <select id="__auto_suelo_tramite__" style="padding:10px;border-radius:6px;border:1px solid rgba(255,255,255,.13);background:#0d121a;color:#fff;font-size:13px;">
+              <option value="emision">Emisión</option><option value="refrendo">Refrendo</option>
+            </select>
+          </label>
           <div id="__auto_amb_wrap__" style="display:none;border-top:1px solid rgba(255,255,255,.08);padding-top:12px;">
             <label style="font-size:10px;color:rgba(255,255,255,.55);display:grid;gap:5px;">LICENCIA / GESTIÓN AMBIENTAL
               <select id="__auto_amb_tipo__" onchange="_mostrarOpcionesAmbientales(this.closest('#__modal_auto_paquete__'),'__auto_est',this.value)" style="padding:10px;border-radius:6px;border:1px solid rgba(255,255,255,.13);background:#0d121a;color:#fff;font-size:13px;">
@@ -1915,6 +1929,7 @@ function _abrirConfiguradorPaquete(){
   document.getElementById("__auto_m2__").value=_m2Actual()||"";
   document.getElementById("__auto_aforo__").value=_aforoActual()||"";
   document.getElementById("__auto_suelo__").value=__autoCfg.suelo||"digital";
+  document.getElementById("__auto_suelo_tramite__").value=__autoCfg.sueloTramite||"emision";
   document.getElementById("__auto_amb_wrap__").style.display=tipo==="zonal"||tipo==="vecinal"?"block":"none";
   document.getElementById("__auto_amb_tipo__").value=__autoCfg.ambientalTipo;
   m.querySelectorAll(".__auto_est").forEach(x=>x.checked=__autoCfg.ambientalEstudios.includes(x.value));
@@ -1932,6 +1947,7 @@ function _confirmarPaqueteAuto(){
   c3.value=txt;
   document.getElementById("c9").value=aforo;
   __autoCfg.suelo=document.getElementById("__auto_suelo__").value;
+  __autoCfg.sueloTramite=document.getElementById("__auto_suelo_tramite__").value;
   __autoCfg.ambientalTipo=document.getElementById("__auto_amb_tipo__").value;
   __autoCfg.ambientalEstudios=_leerOpcionesAmbientales(document.getElementById("__modal_auto_paquete__"),"__auto_est",__autoCfg.ambientalTipo);
   document.getElementById("__modal_auto_paquete__").style.display="none";
@@ -3240,12 +3256,15 @@ function confirmarCalculadorPIPC(){
 function _cambiarSelectorServicio(idx,tipo,valor){
   const it=items[idx]; if(!it)return;
   if(tipo==="suelo"){
-    it._opcion=valor;
-    const modalidad=valor==="fisico"?"Físico":"Digital";
-    it.detalle=modalidad;
-    it.n="Certificado de Uso de Suelo "+modalidad;
-    it.h=valor==="fisico"?8000:5000;
+    it._opcion=valor==="fisico"?"fisico":"digital";
+    _actualizarNombreUsoSuelo(it);
+    it.h=it._opcion==="fisico"?8000:5000;
+    if(it._autoPack)__autoCfg.suelo=it._opcion;
     delete it.hLabel;
+  }else if(tipo==="sueloTramite"){
+    it._sueloTramite=valor==="refrendo"?"refrendo":"emision";
+    _actualizarNombreUsoSuelo(it);
+    if(it._autoPack)__autoCfg.sueloTramite=it._sueloTramite;
   }else if(tipo==="ambiental"){
     const opcion=valor==="ida"?"ida":"mau";
     it._opcion=opcion;
@@ -3265,10 +3284,16 @@ function _cambiarSelectorServicio(idx,tipo,valor){
 
 function _selectorHtmlServicio(it,idx){
   if(it._selectorTipo==="suelo"){
-    return '<select onchange="_cambiarSelectorServicio('+idx+',\'suelo\',this.value)" style="display:block;margin-top:7px;width:100%;max-width:250px;background:#fff;border:1px solid #b07d2e;border-radius:5px;padding:6px 8px;font-size:10px;color:#1a1f2e;font-weight:600;">'+
+    const estilo='style="background:#fff;border:1px solid #b07d2e;border-radius:5px;padding:6px 8px;font-size:10px;color:#1a1f2e;font-weight:600;"';
+    return '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;">'+
+      '<select aria-label="Tipo de trámite de uso de suelo" '+estilo+' onchange="_cambiarSelectorServicio('+idx+',\'sueloTramite\',this.value)">'+
+      '<option value="emision" '+(it._sueloTramite!=="refrendo"?"selected":"")+'>Emisión</option>'+
+      '<option value="refrendo" '+(it._sueloTramite==="refrendo"?"selected":"")+'>Refrendo</option>'+
+      '</select>'+
+      '<select aria-label="Modalidad de uso de suelo" '+estilo+' onchange="_cambiarSelectorServicio('+idx+',\'suelo\',this.value)">'+
       '<option value="digital" '+(it._opcion!=="fisico"?"selected":"")+'>Digital</option>'+
       '<option value="fisico" '+(it._opcion==="fisico"?"selected":"")+'>Físico</option>'+
-    '</select>';
+    '</select></div>';
   }
   if(it._selectorTipo==="ambiental"){
     return '<select onchange="_cambiarSelectorServicio('+idx+',\'ambiental\',this.value)" style="display:block;margin-top:7px;width:100%;max-width:330px;background:#fff;border:1px solid #15803d;border-radius:5px;padding:6px 8px;font-size:10px;color:#1a1f2e;font-weight:600;">'+
@@ -4695,6 +4720,9 @@ function _restaurarSnapshot(s,folio){
   document.getElementById("chk-regular").checked=s.apertura==="regularizacion";
   document.getElementById("chk-traspaso").checked=s.traspaso===true;
   items=s.items?JSON.parse(JSON.stringify(s.items)).map(_normalizarAreaServicio):[];
+  const suelo=items.find(x=>x._autoPack&&x._selectorTipo==="suelo");
+  __autoCfg.suelo=suelo?._opcion==="fisico"?"fisico":"digital";
+  __autoCfg.sueloTramite=suelo?._sueloTramite==="refrendo"?"refrendo":"emision";
   const ambiental=_ambientalActual(items.find(x=>x._autoPack&&x._selectorTipo==="ambiental"));
   __autoCfg.ambientalTipo=ambiental.tipo;
   __autoCfg.ambientalEstudios=ambiental.estudios;
@@ -4715,6 +4743,8 @@ function abrirComplementaria(idx){
   currentFolio=baseFolio+"-C"+(existingComps>0?(existingComps+1):"");
   document.getElementById("folio").textContent=currentFolio;
   document.getElementById("chk-traspaso").checked=false;
+  __autoCfg.suelo="digital";
+  __autoCfg.sueloTramite="emision";
   __autoCfg.ambientalTipo="mau";
   __autoCfg.ambientalEstudios=[];
   items=[];render();
@@ -4732,6 +4762,8 @@ function abrirComplementaria(idx){
 function limpiar(){
   if(!items.length&&!g("c1")&&!esTraspaso())return;
   if(!confirm("¿Limpiar toda la cotización?"))return;
+  __autoCfg.suelo="digital";
+  __autoCfg.sueloTramite="emision";
   __autoCfg.ambientalTipo="mau";
   __autoCfg.ambientalEstudios=[];
   items=[];
