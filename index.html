@@ -1796,8 +1796,8 @@ const _ambSufijos={ruidoD:"rd",ruidoN:"rn",nom43:"nom43",nra:"nra"};
 function _estudiosAmbientalesAuto(prefix,estudios){
   const arr=[];
   const sel=new Set(estudios||[]);
-  if(sel.has("ruidoD"))arr.push(_areaItem({id:prefix+"_rd",s:"Estudios",n:"Ruido Diurno",t:10700},"ambiental"));
-  if(sel.has("ruidoN"))arr.push(_areaItem({id:prefix+"_rn",s:"Estudios",n:"Ruido Nocturno",t:10700},"ambiental"));
+  if(sel.has("ruidoD"))arr.push(_areaItem({id:prefix+"_rd",s:"Estudios",n:"Estudio de Ruido Diurno",t:10700},"ambiental"));
+  if(sel.has("ruidoN"))arr.push(_areaItem({id:prefix+"_rn",s:"Estudios",n:"Estudio de Ruido Nocturno",t:10700},"ambiental"));
   if(sel.has("nom43"))arr.push(_areaItem({id:prefix+"_nom43",s:"Estudios",n:"NOM-43 (carbón)",t:10700,nota:"Solo cuando corresponda"},"ambiental"));
   if(sel.has("nra"))arr.push(_areaItem({id:prefix+"_nra",s:"NRA",n:"Baja de NRA (Número de Registro Ambiental)",t:8000},"ambiental"));
   return arr;
@@ -1945,8 +1945,8 @@ function _abrirConfiguradorPaquete(){
             </label>
             <div style="font-size:10px;color:rgba(255,255,255,.45);margin:10px 0 6px;">CONCEPTOS OPCIONALES</div><div data-amb-costo style="font-size:11px;color:#d1fae5;margin:4px 0 8px;"></div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;font-size:11px;color:#ddd;">
-              <label><input type="checkbox" class="__auto_est" value="ruidoD"> Ruido Diurno — $10,700</label>
-              <label><input type="checkbox" class="__auto_est" value="ruidoN"> Ruido Nocturno — $10,700</label>
+              <label><input type="checkbox" class="__auto_est" value="ruidoD"> Estudio de Ruido Diurno — $10,700</label>
+              <label><input type="checkbox" class="__auto_est" value="ruidoN"> Estudio de Ruido Nocturno — $10,700</label>
               <label><input type="checkbox" class="__auto_est" value="nom43"> NOM-43 — $10,700</label>
               <label><input type="checkbox" class="__auto_est" value="nra"> Baja NRA — $8,000</label>
             </div>
@@ -2017,8 +2017,8 @@ function abrirConfiguradorAmbiental(){
           </label>
           <div style="padding:10px;border-radius:7px;background:#0d121a;color:#d1fae5;font-size:11px;"><strong data-amb-costo></strong><br><span style="color:rgba(209,250,229,.68);">50% anticipo y 50% carga en plataforma.</span></div>
           <div style="display:grid;gap:7px;font-size:11px;color:#ddd;">
-            <label><input type="checkbox" class="__amb_est" value="ruidoD"> Ruido Diurno — $10,700 Terceros</label>
-            <label><input type="checkbox" class="__amb_est" value="ruidoN"> Ruido Nocturno — $10,700 Terceros</label>
+            <label><input type="checkbox" class="__amb_est" value="ruidoD"> Estudio de Ruido Diurno — $10,700 Terceros</label>
+            <label><input type="checkbox" class="__amb_est" value="ruidoN"> Estudio de Ruido Nocturno — $10,700 Terceros</label>
             <label><input type="checkbox" class="__amb_est" value="nom43"> NOM-43 (carbón) — $10,700 Terceros</label>
             <label><input type="checkbox" class="__amb_est" value="nra"> Baja de NRA — $8,000 Terceros</label>
           </div>
@@ -2203,8 +2203,8 @@ protcivil:{l:"Protección Civil",b:"bp",items:[
 ambiental:{l:"Ambiental",b:"ba",items:[
 {id:"a01",s:"Licencia Ambiental",n:"Licencia Ambiental SEDEMA",d:0,t:18000,h:4000,nota:"30 días para resultados de agua"},
 {id:"a02",s:"Estudios",n:"Estudios de Agua",d:0,t:18000,h:0},
-{id:"a03",s:"Estudios",n:"Ruido Diurno",d:0,t:10700,h:1500},
-{id:"a04",s:"Estudios",n:"Ruido Nocturno",d:0,t:10700,h:1500},
+{id:"a03",s:"Estudios",n:"Estudio de Ruido Diurno",d:0,t:10700,h:1500},
+{id:"a04",s:"Estudios",n:"Estudio de Ruido Nocturno",d:0,t:10700,h:1500},
 {id:"a05",s:"Estudios",n:"NOM-43 (carbón)",d:0,t:10700,h:0},
 {id:"a06",s:"NRA",n:"Baja de NRA (Número de Registro Ambiental)",d:0,t:8000,h:0},
 {id:"a07",s:"Consulta",n:"Consulta LAUCDMX",d:0,t:8000,h:0},
