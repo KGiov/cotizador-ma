@@ -725,6 +725,14 @@ body.pdf-captura .ma-pc-terms:not([hidden]){display:block;break-before:auto;page
         Para Impacto Vecinal o Zonal selecciona Apertura o Regularización. No se aplican ambas al mismo tiempo. Traspaso puede combinarse con cualquiera de las dos.
       </div>
 
+      <div id="paquete-pendiente" hidden style="background:rgba(96,165,250,.10);border:1px solid rgba(96,165,250,.25);border-radius:5px;padding:8px;color:#bfdbfe;font-size:11px;line-height:1.4;">
+        <div id="paquete-pendiente-msg" role="status"></div>
+        <div id="paquete-impactos" hidden style="margin-top:5px;">
+          <button type="button" style="margin:2px 3px 2px 0;padding:5px 6px;border:1px solid #60a5fa;border-radius:4px;background:#1e3a5f;color:#eff6ff;cursor:pointer;font-size:10px;" onclick="_elegirImpactoPaquete('bajo')">Bajo Impacto</button>
+          <button type="button" style="margin:2px 3px 2px 0;padding:5px 6px;border:1px solid #60a5fa;border-radius:4px;background:#1e3a5f;color:#eff6ff;cursor:pointer;font-size:10px;" onclick="_elegirImpactoPaquete('vecinal')">Impacto Vecinal</button>
+          <button type="button" style="margin:2px 3px 2px 0;padding:5px 6px;border:1px solid #60a5fa;border-radius:4px;background:#1e3a5f;color:#eff6ff;cursor:pointer;font-size:10px;" onclick="_elegirImpactoPaquete('zonal')">Impacto Zonal</button>
+        </div>
+      </div>
       <button type="button" onclick="_aplicarPaqueteAutomatico(true)" style="margin-top:2px;width:100%;padding:7px 9px;border-radius:6px;border:1px solid rgba(96,165,250,.28);background:rgba(37,99,235,.10);color:#93c5fd;font-size:10px;font-weight:700;cursor:pointer;">↻ Actualizar conceptos automáticos</button>
     </div>
   </div>
@@ -1361,6 +1369,26 @@ function _m2Actual(){
 function _aforoActual(){return Number(document.getElementById("c9")?.value)||0;}
 
 function _impactoActivo(){return (getImpacto()||{}).value||"";}
+
+function _mostrarRequisitoPaquete(forzar=false){
+  const panel=document.getElementById("paquete-pendiente");
+  if(!panel)return;
+  const faltaImpacto=!_impactoActivo();
+  const faltaM2=!_m2Actual();
+  panel.hidden=!(forzar || getApertura() || !faltaImpacto) || !(faltaImpacto || faltaM2);
+  document.getElementById("paquete-impactos").hidden=!faltaImpacto;
+  document.getElementById("paquete-pendiente-msg").textContent=panel.hidden?"":faltaImpacto
+    ?"Elige el tipo de impacto para cargar sus conceptos automáticos."
+    :"Escribe los metros cuadrados en Giro / Superficie para cargar los conceptos.";
+}
+
+function _elegirImpactoPaquete(tipo){
+  const el=document.getElementById("chk-"+tipo);
+  if(!el)return;
+  el.checked=true;
+  _seleccionarImpacto(tipo,el);
+}
+
 function _seleccionarImpacto(tipo,el){
   ["bajo","vecinal","zonal"].forEach(k=>{
     const x=document.getElementById("chk-"+k);
@@ -1370,10 +1398,7 @@ function _seleccionarImpacto(tipo,el){
   if(el.checked){
     const m2=_m2Actual();
     if(!m2){
-      el.checked=false;
-      rdDatos();
-      alert('Indique los metros cuadrados en "Giro / Superficie" antes de seleccionar el tipo de impacto.');
-      try{document.getElementById("c3").focus();}catch(e){}
+      document.getElementById("c3")?.focus();
       return;
     }
     _aplicarPaqueteAutomatico(true);
@@ -1741,7 +1766,7 @@ function _dedupeAutoNombres(nuevos){
   const tipo=_impactoActivo();
   const manual=items.filter(x=>{
     if(x._autoPack)return false;
-    if((tipo==="vecinal"||tipo==="zonal") && _esHonorarioAperturaGenericoNombre(x.n))return false;
+    if((tipo==="vecinal"||tipo==="zonal") && getApertura() && _esHonorarioAperturaGenericoNombre(x.n))return false;
     return true;
   });
   const names=new Set(manual.map(x=>_normAuto(x.n)));
@@ -1754,6 +1779,7 @@ function _dedupeAutoNombres(nuevos){
 }
 
 function _aplicarPaqueteAutomatico(mostrarAviso=true){
+  _mostrarRequisitoPaquete(mostrarAviso);
   const tipo=_impactoActivo();
   if(!tipo){
     _sincronizarCesionTraspaso();
@@ -1762,7 +1788,7 @@ function _aplicarPaqueteAutomatico(mostrarAviso=true){
   }
   const m2=_m2Actual(),aforo=_aforoActual();
   if(!m2){
-    if(mostrarAviso)alert('Indique los metros cuadrados en "Giro / Superficie".');
+    if(mostrarAviso)document.getElementById("c3")?.focus();
     return;
   }
   const p=[];
@@ -2759,6 +2785,7 @@ function fillClient(cl){
   document.getElementById("wrap-guardar-cliente").style.display="none";
   rdDatos();
   _actualizarVbPorSuperficie(true);
+  _programarRecalculoPaquete();
 }
 
 function clearClient(){
@@ -3354,6 +3381,7 @@ function initDragDrop(){
 }
 
 function rdDatos(){
+  _mostrarRequisitoPaquete();
   const n=g("c1"),dom=g("c2"),giro=g("c3"),sol=g("c4"),tel=g("c5"),email=g("c6"),rfc=g("c7");
   const asunto=document.getElementById("c8")?document.getElementById("c8").value.trim():"";
   const esNuevo=document.getElementById("chk-nuevo").checked;
