@@ -1334,8 +1334,8 @@ function getTagsClasificacion(){
 // ══════════════════════════════════════════════════════════════
 let __autoCfg={
   suelo:"digital",
-  ambientalTipo:"Manifestación Ambiental Única",
-  ambientalEstudios:["agua","ruidoD","ruidoN","nom43","nra"]
+  ambientalTipo:"mau",
+  ambientalEstudios:[]
 };
 let __autoTimer=null;
 
@@ -1728,28 +1728,56 @@ function _proteccionCivilAuto(tipo,m2,aforo){
   ];
 }
 
-function _estudiosAmbientalesAuto(prefix){
+const _ambBase={
+  mau:{n:"Manifestación Ambiental Única con estudios de agua",h:19000},
+  ida:{n:"Informe de Desempeño Ambiental",h:18000}
+};
+const _ambNota="50% anticipo y 50% carga en plataforma";
+const _ambSufijos={agua:"agua",ruidoD:"rd",ruidoN:"rn",nom43:"nom43",nra:"nra"};
+
+function _estudiosAmbientalesAuto(prefix,estudios,tipo){
   const arr=[];
-  const sel=new Set(__autoCfg.ambientalEstudios||[]);
-  if(sel.has("agua"))arr.push(_areaItem({id:prefix+"_agua",s:"Estudios",n:"Estudios de Agua",t:18000},"ambiental"));
+  const sel=new Set(estudios||[]);
+  if(tipo==="ida"&&sel.has("agua"))arr.push(_areaItem({id:prefix+"_agua",s:"Estudios",n:"Estudios de Agua",t:18000},"ambiental"));
   if(sel.has("ruidoD"))arr.push(_areaItem({id:prefix+"_rd",s:"Estudios",n:"Ruido Diurno",t:10700},"ambiental"));
   if(sel.has("ruidoN"))arr.push(_areaItem({id:prefix+"_rn",s:"Estudios",n:"Ruido Nocturno",t:10700},"ambiental"));
   if(sel.has("nom43"))arr.push(_areaItem({id:prefix+"_nom43",s:"Estudios",n:"NOM-43 (carbón)",t:10700,nota:"Solo cuando corresponda"},"ambiental"));
   if(sel.has("nra"))arr.push(_areaItem({id:prefix+"_nra",s:"NRA",n:"Baja de NRA (Número de Registro Ambiental)",t:8000},"ambiental"));
   return arr;
 }
-function _ambientalAuto(prefix,licenciaZonal){
+function _ambientalAuto(prefix,licenciaZonal,tipo=__autoCfg.ambientalTipo,estudios=__autoCfg.ambientalEstudios){
+  tipo=tipo==="ida"?"ida":"mau";
   const base=_areaItem({
     id:prefix+"_base",s:licenciaZonal?"Licencia Ambiental":"Manifestación Ambiental",
-    n:"Manifestación Ambiental Única",
-    h:18000,
-    detalle:"Manifestación Ambiental Única",
-    nota:"50% anticipo y 50% carga en plataforma",
+    ..._ambBase[tipo],
+    nota:_ambNota,
     _selectorTipo:"ambiental",
     _licenciaZonal:!!licenciaZonal,
-    _opcion:"mau"
+    _ambientalVersion:2,
+    _opcion:tipo
   },"ambiental");
-  return [base].concat(_estudiosAmbientalesAuto(prefix));
+  return [base].concat(_estudiosAmbientalesAuto(prefix,estudios,tipo));
+}
+
+function _ambientalActual(base){
+  const pref=String(base?.id||"").replace(/_base$/,"");
+  return {
+    tipo:base?._opcion==="ida"?"ida":"mau",
+    estudios:base?._ambientalVersion===2?Object.keys(_ambSufijos).filter(k=>items.some(x=>x.id===pref+"_"+_ambSufijos[k])):[]
+  };
+}
+
+function _mostrarOpcionesAmbientales(modal,clase,tipo){
+  const agua=modal.querySelector("."+clase+'[value="agua"]');
+  agua.closest("label").hidden=tipo!=="ida";
+  if(tipo!=="ida")agua.checked=false;
+  const base=_ambBase[tipo]||_ambBase.mau;
+  modal.querySelector("[data-amb-costo]").textContent=base.n+" — "+mxn(base.h)+" en honorarios.";
+}
+
+function _leerOpcionesAmbientales(modal,clase,tipo){
+  return Array.from(modal.querySelectorAll("."+clase+":checked"),x=>x.value)
+    .filter(k=>Object.hasOwn(_ambSufijos,k)&&(k!=="agua"||tipo==="ida"));
 }
 
 function _esHonorarioAperturaGenericoNombre(nombre){
@@ -1853,17 +1881,17 @@ function _abrirConfiguradorPaquete(){
           </label>
           <div id="__auto_amb_wrap__" style="display:none;border-top:1px solid rgba(255,255,255,.08);padding-top:12px;">
             <label style="font-size:10px;color:rgba(255,255,255,.55);display:grid;gap:5px;">LICENCIA / GESTIÓN AMBIENTAL
-              <select id="__auto_amb_tipo__" style="padding:10px;border-radius:6px;border:1px solid rgba(255,255,255,.13);background:#0d121a;color:#fff;font-size:13px;">
-                <option>Manifestación Ambiental Única</option><option>Informe de Desempeño Ambiental</option>
+              <select id="__auto_amb_tipo__" onchange="_mostrarOpcionesAmbientales(this.closest('#__modal_auto_paquete__'),'__auto_est',this.value)" style="padding:10px;border-radius:6px;border:1px solid rgba(255,255,255,.13);background:#0d121a;color:#fff;font-size:13px;">
+                <option value="mau">Manifestación Ambiental Única con estudios de agua</option><option value="ida">Informe de Desempeño Ambiental</option>
               </select>
             </label>
-            <div style="font-size:10px;color:rgba(255,255,255,.45);margin:10px 0 6px;">ESTUDIOS A PRECARGAR (puedes quitar cualquiera después)</div>
+            <div style="font-size:10px;color:rgba(255,255,255,.45);margin:10px 0 6px;">CONCEPTOS OPCIONALES</div><div data-amb-costo style="font-size:11px;color:#d1fae5;margin:4px 0 8px;"></div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;font-size:11px;color:#ddd;">
-              <label><input type="checkbox" class="__auto_est" value="agua" checked> Estudios de Agua — $18,000</label>
-              <label><input type="checkbox" class="__auto_est" value="ruidoD" checked> Ruido Diurno — $10,700</label>
-              <label><input type="checkbox" class="__auto_est" value="ruidoN" checked> Ruido Nocturno — $10,700</label>
-              <label><input type="checkbox" class="__auto_est" value="nom43" checked> NOM-43 — $10,700</label>
-              <label><input type="checkbox" class="__auto_est" value="nra" checked> Baja NRA — $8,000</label>
+              <label><input type="checkbox" class="__auto_est" value="agua"> Estudios de Agua — $18,000</label>
+              <label><input type="checkbox" class="__auto_est" value="ruidoD"> Ruido Diurno — $10,700</label>
+              <label><input type="checkbox" class="__auto_est" value="ruidoN"> Ruido Nocturno — $10,700</label>
+              <label><input type="checkbox" class="__auto_est" value="nom43"> NOM-43 — $10,700</label>
+              <label><input type="checkbox" class="__auto_est" value="nra"> Baja NRA — $8,000</label>
             </div>
           </div>
           <div style="font-size:10px;line-height:1.55;color:rgba(255,255,255,.44);background:#0d121a;border-radius:7px;padding:10px;">
@@ -1882,9 +1910,10 @@ function _abrirConfiguradorPaquete(){
   document.getElementById("__auto_m2__").value=_m2Actual()||"";
   document.getElementById("__auto_aforo__").value=_aforoActual()||"";
   document.getElementById("__auto_suelo__").value=__autoCfg.suelo||"digital";
-  document.getElementById("__auto_amb_wrap__").style.display=tipo==="zonal"?"block":"none";
-  document.getElementById("__auto_amb_tipo__").value=__autoCfg.ambientalTipo||"Manifestación Ambiental Única";
-  document.querySelectorAll("#__modal_auto_paquete__ .__auto_est").forEach(x=>x.checked=(__autoCfg.ambientalEstudios||[]).includes(x.value));
+  document.getElementById("__auto_amb_wrap__").style.display=tipo==="zonal"||tipo==="vecinal"?"block":"none";
+  document.getElementById("__auto_amb_tipo__").value=__autoCfg.ambientalTipo;
+  m.querySelectorAll(".__auto_est").forEach(x=>x.checked=__autoCfg.ambientalEstudios.includes(x.value));
+  _mostrarOpcionesAmbientales(m,"__auto_est",__autoCfg.ambientalTipo);
   m.style.display="flex";
 }
 function _confirmarPaqueteAuto(){
@@ -1899,7 +1928,7 @@ function _confirmarPaqueteAuto(){
   document.getElementById("c9").value=aforo;
   __autoCfg.suelo=document.getElementById("__auto_suelo__").value;
   __autoCfg.ambientalTipo=document.getElementById("__auto_amb_tipo__").value;
-  __autoCfg.ambientalEstudios=Array.from(document.querySelectorAll("#__modal_auto_paquete__ .__auto_est:checked")).map(x=>x.value);
+  __autoCfg.ambientalEstudios=_leerOpcionesAmbientales(document.getElementById("__modal_auto_paquete__"),"__auto_est",__autoCfg.ambientalTipo);
   document.getElementById("__modal_auto_paquete__").style.display="none";
   _actualizarVbPorSuperficie();
   _aplicarPaqueteAutomatico(true);
@@ -1923,19 +1952,19 @@ function abrirConfiguradorAmbiental(){
         </div>
         <div style="padding:17px;display:grid;gap:12px;">
           <label style="font-size:10px;color:rgba(255,255,255,.55);display:grid;gap:5px;">TIPO
-            <select id="__amb_tipo__" style="padding:10px;border-radius:6px;border:1px solid rgba(255,255,255,.13);background:#0d121a;color:#fff;font-size:13px;">
-              <option>Manifestación Ambiental Única</option><option>Informe de Desempeño Ambiental</option>
+            <select id="__amb_tipo__" onchange="_mostrarOpcionesAmbientales(this.closest('#__modal_ambiental__'),'__amb_est',this.value)" style="padding:10px;border-radius:6px;border:1px solid rgba(255,255,255,.13);background:#0d121a;color:#fff;font-size:13px;">
+              <option value="mau">Manifestación Ambiental Única con estudios de agua</option><option value="ida">Informe de Desempeño Ambiental</option>
             </select>
           </label>
-          <div style="padding:10px;border-radius:7px;background:#0d121a;color:#d1fae5;font-size:11px;">Costo base: <strong>$18,000.00</strong> en Honorarios + estudios seleccionados en Terceros.<br><span style="color:rgba(209,250,229,.68);">50% anticipo y 50% carga en plataforma.</span></div>
+          <div style="padding:10px;border-radius:7px;background:#0d121a;color:#d1fae5;font-size:11px;"><strong data-amb-costo></strong><br><span style="color:rgba(209,250,229,.68);">50% anticipo y 50% carga en plataforma.</span></div>
           <div style="display:grid;gap:7px;font-size:11px;color:#ddd;">
-            <label><input type="checkbox" class="__amb_est" value="agua" checked> Estudios de Agua — $18,000 Terceros</label>
-            <label><input type="checkbox" class="__amb_est" value="ruidoD" checked> Ruido Diurno — $10,700 Terceros</label>
-            <label><input type="checkbox" class="__amb_est" value="ruidoN" checked> Ruido Nocturno — $10,700 Terceros</label>
-            <label><input type="checkbox" class="__amb_est" value="nom43" checked> NOM-43 (carbón) — $10,700 Terceros</label>
-            <label><input type="checkbox" class="__amb_est" value="nra" checked> Baja de NRA — $8,000 Terceros</label>
+            <label><input type="checkbox" class="__amb_est" value="agua"> Estudios de Agua — $18,000 Terceros</label>
+            <label><input type="checkbox" class="__amb_est" value="ruidoD"> Ruido Diurno — $10,700 Terceros</label>
+            <label><input type="checkbox" class="__amb_est" value="ruidoN"> Ruido Nocturno — $10,700 Terceros</label>
+            <label><input type="checkbox" class="__amb_est" value="nom43"> NOM-43 (carbón) — $10,700 Terceros</label>
+            <label><input type="checkbox" class="__amb_est" value="nra"> Baja de NRA — $8,000 Terceros</label>
           </div>
-          <div style="font-size:10px;color:rgba(255,255,255,.42);">Se precargan todos; después puedes eliminar de la cotización cualquiera que no corresponda.</div>
+          <div style="font-size:10px;color:rgba(255,255,255,.42);">Marca solo los conceptos adicionales que quieras incluir.</div>
         </div>
         <div style="padding:12px 17px;border-top:1px solid rgba(255,255,255,.08);display:flex;justify-content:flex-end;gap:8px;">
           <button onclick="document.getElementById('__modal_ambiental__').style.display='none'" style="padding:9px 14px;border-radius:6px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:#ddd;cursor:pointer;">Solo ver catálogo</button>
@@ -1944,17 +1973,19 @@ function abrirConfiguradorAmbiental(){
       </div>`;
     document.body.appendChild(m);
   }
-  document.getElementById("__amb_tipo__").value=__autoCfg.ambientalTipo||"Manifestación Ambiental Única";
-  document.querySelectorAll("#__modal_ambiental__ .__amb_est").forEach(x=>x.checked=(__autoCfg.ambientalEstudios||[]).includes(x.value));
+  const actual=_ambientalActual(items.find(x=>x._autoAmbiental&&x._selectorTipo==="ambiental"));
+  document.getElementById("__amb_tipo__").value=actual.tipo;
+  m.querySelectorAll(".__amb_est").forEach(x=>x.checked=actual.estudios.includes(x.value));
+  _mostrarOpcionesAmbientales(m,"__amb_est",actual.tipo);
   m.style.display="flex";
 }
 function _confirmarAmbiental(){
-  __autoCfg.ambientalTipo=document.getElementById("__amb_tipo__").value;
-  __autoCfg.ambientalEstudios=Array.from(document.querySelectorAll("#__modal_ambiental__ .__amb_est:checked")).map(x=>x.value);
+  const tipo=document.getElementById("__amb_tipo__").value;
+  const estudios=_leerOpcionesAmbientales(document.getElementById("__modal_ambiental__"),"__amb_est",tipo);
   // Estos no son parte del paquete de impacto: se marcan como autoAmbiental
   // para poder sustituir una selección ambiental anterior sin tocar el paquete.
   items=items.filter(x=>!x._autoAmbiental);
-  const nuevos=_ambientalAuto("amb_manual",false).map(x=>{delete x._autoPack;x._autoAmbiental=true;return x;});
+  const nuevos=_ambientalAuto("amb_manual",false,tipo,estudios).map(x=>{delete x._autoPack;x._autoAmbiental=true;return x;});
   const existentes=new Set(items.map(x=>_normAuto(x.n)));
   nuevos.forEach(x=>{if(!existentes.has(_normAuto(x.n))){items.push(x);existentes.add(_normAuto(x.n));}});
   document.getElementById("__modal_ambiental__").style.display="none";
@@ -3211,12 +3242,18 @@ function _cambiarSelectorServicio(idx,tipo,valor){
     it.h=valor==="fisico"?8000:5000;
     delete it.hLabel;
   }else if(tipo==="ambiental"){
-    it._opcion=valor;
-    const nombre=valor==="ida"?"Informe de Desempeño Ambiental":"Manifestación Ambiental Única";
-    it.detalle=nombre;
-    it.n=nombre;
-    it.h=18000;
-    it.nota="50% anticipo y 50% carga en plataforma";
+    const opcion=valor==="ida"?"ida":"mau";
+    it._opcion=opcion;
+    Object.assign(it,_ambBase[opcion]);
+    delete it.detalle;
+    it.nota=_ambNota;
+    it._ambientalVersion=2;
+    if(it._autoPack)__autoCfg.ambientalTipo=opcion;
+    if(opcion==="mau"){
+      const aguaId=String(it.id||"").replace(/_base$/,"_agua");
+      items=items.filter(x=>x===it||x.id!==aguaId);
+      if(it._autoPack)__autoCfg.ambientalEstudios=__autoCfg.ambientalEstudios.filter(k=>k!=="agua");
+    }
   }
   render();
 }
@@ -3230,7 +3267,7 @@ function _selectorHtmlServicio(it,idx){
   }
   if(it._selectorTipo==="ambiental"){
     return '<select onchange="_cambiarSelectorServicio('+idx+',\'ambiental\',this.value)" style="display:block;margin-top:7px;width:100%;max-width:330px;background:#fff;border:1px solid #15803d;border-radius:5px;padding:6px 8px;font-size:10px;color:#1a1f2e;font-weight:600;">'+
-      '<option value="mau" '+(it._opcion!=="ida"?"selected":"")+'>Manifestación Ambiental Única</option>'+
+      '<option value="mau" '+(it._opcion!=="ida"?"selected":"")+'>Manifestación Ambiental Única con estudios de agua</option>'+
       '<option value="ida" '+(it._opcion==="ida"?"selected":"")+'>Informe de Desempeño Ambiental</option>'+
     '</select>';
   }
@@ -4653,6 +4690,9 @@ function _restaurarSnapshot(s,folio){
   document.getElementById("chk-regular").checked=s.apertura==="regularizacion";
   document.getElementById("chk-traspaso").checked=s.traspaso===true;
   items=s.items?JSON.parse(JSON.stringify(s.items)).map(_normalizarAreaServicio):[];
+  const ambiental=_ambientalActual(items.find(x=>x._autoPack&&x._selectorTipo==="ambiental"));
+  __autoCfg.ambientalTipo=ambiental.tipo;
+  __autoCfg.ambientalEstudios=ambiental.estudios;
   currentFolio=folio;
   document.getElementById("folio").textContent=currentFolio;
   rdDatos();rdNotas();render();
@@ -4670,6 +4710,8 @@ function abrirComplementaria(idx){
   currentFolio=baseFolio+"-C"+(existingComps>0?(existingComps+1):"");
   document.getElementById("folio").textContent=currentFolio;
   document.getElementById("chk-traspaso").checked=false;
+  __autoCfg.ambientalTipo="mau";
+  __autoCfg.ambientalEstudios=[];
   items=[];render();
   // Pre-fill client info from base
   document.getElementById("c1").value=base.cliente;
@@ -4685,6 +4727,8 @@ function abrirComplementaria(idx){
 function limpiar(){
   if(!items.length&&!g("c1")&&!esTraspaso())return;
   if(!confirm("¿Limpiar toda la cotización?"))return;
+  __autoCfg.ambientalTipo="mau";
+  __autoCfg.ambientalEstudios=[];
   items=[];
   ["c1","c2","c3","c4","c5","c6","c7","c8","c9","notas"].forEach(id=>{document.getElementById(id).value="";});
   document.getElementById("selected-client").style.display="none";
