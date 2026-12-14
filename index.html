@@ -1708,15 +1708,20 @@ function _sueloAutomatico(tipo){
 }
 
 function _proteccionCivilAuto(tipo,m2,aforo){
-  // Hasta 250 m² Y hasta 100 personas => Oficio + Medidas.
+  // Hasta 250 m² y hasta 100 personas: concepto de Medidas Básicas que incluye el oficio.
   // 251 m² O 101 personas en adelante => Autorización PIPC.
   const superaAforo = aforo>=101;
   if(m2<=250 && !superaAforo){
     const det=aforo?m2+" m² · Aforo "+aforo:m2+" m²";
-    return [
-      _areaItem({id:"auto_"+tipo+"_ono",s:"Protección Civil",n:"Oficio de no obligatoriedad",h:5000,detalle:det},"protcivil"),
-      _areaItem({id:"auto_"+tipo+"_mb",s:"Protección Civil",n:"Medidas básicas de Protección Civil",t:10500,detalle:det},"protcivil")
-    ];
+    const id="custom_1794504064983_ylue";
+    const nota="Incluye: Oficio de No Obligatoriedad, Croquis con señalética, Capacitaciones y Simulacro de Protección Civil.";
+    const catalogo=TAB.protcivil.items.find(x=>x.id===id&&!x._deleted);
+    // Respaldo de la ficha verificada para cuando el catálogo compartido aún no carga.
+    const ficha=catalogo||{n:"Medidas Básicas de Protección Civil",s:"Protección Civil",d:0,t:10500,h:5000,nota};
+    return [_areaItem({
+      id,n:ficha.n,s:ficha.s||"Protección Civil",d:Number(ficha.d)||0,t:Number(ficha.t)||0,h:Number(ficha.h)||0,
+      detalle:det,nota:ficha.nota||nota
+    },"protcivil")];
   }
   const det=aforo?m2+" m² · Aforo "+aforo:m2+" m²";
   return [
@@ -1895,7 +1900,7 @@ function _abrirConfiguradorPaquete(){
             </div>
           </div>
           <div style="font-size:10px;line-height:1.55;color:rgba(255,255,255,.44);background:#0d121a;border-radius:7px;padding:10px;">
-            Protección Civil: hasta 250 m² <strong>y</strong> hasta 100 personas → Oficio + Medidas básicas. Desde 251 m² <strong>o</strong> 101 personas → Autorización de PIPC.
+            Protección Civil: hasta 250 m² <strong>y</strong> hasta 100 personas → Medidas Básicas con oficio incluido. Desde 251 m² <strong>o</strong> 101 personas → Autorización de PIPC.
           </div>
         </div>
         <div style="padding:12px 17px;border-top:1px solid rgba(255,255,255,.08);display:flex;justify-content:flex-end;gap:8px;">
