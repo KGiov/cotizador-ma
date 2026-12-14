@@ -1670,7 +1670,6 @@ function _conceptosImpactoEconomicos(tipo,m2){
 
   const regular=tr==="regularizacion";
   const tipoTxt=tipo==="vecinal"?"Vecinal":"Zonal";
-  const m2RealRedondeado=_m2TarifaImpacto(m2);
   const m2Tarifa=_m2TarifaAvisoImpacto(m2);
   const derecho=_derechoImpacto2026(tipo,m2,tr);
 
@@ -1683,9 +1682,7 @@ function _conceptosImpactoEconomicos(tipo,m2){
     d:derecho,
     _permisoImpacto:tr,
     detalle:m2Tarifa+" m² tarifarios · "+(regular?"Revalidación":"Permiso nuevo")+" · Tarifa 2026",
-    nota:m2RealRedondeado>300
-      ? "Tope tarifario de derechos aplicado a 300 m²"
-      : (m2Tarifa!==Number(m2)?"Superficie redondeada hacia arriba para el cálculo de derechos":"")
+    nota:"Se paga mediante línea de captura de la CDMX"
   },"giros");
 
   const hon=_honorarioImpactoDinamico(tipo,tr,{
@@ -1887,7 +1884,6 @@ function _aplicarPaqueteAutomatico(mostrarAviso=true){
   if(tipo==="bajo"){
     p.push(_areaItem({id:"auto_bajo_hon",s:"Apertura Bajo Impacto",n:"Honorarios Profesionales por Apertura de Bajo Impacto",h:25000},"giros"));
   }else if(tipo==="vecinal"){
-    p.push(_areaItem({id:"auto_vec_aforo",s:"Apertura Impacto Vecinal",n:"Dictamen de Aforo",d:0,t:0,h:0,nota:"Importe pendiente de definir"},"giros"));
     p.push(..._conceptosImpactoEconomicos(tipo,m2));
   }else{
     p.push(..._conceptosImpactoEconomicos(tipo,m2));
