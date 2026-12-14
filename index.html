@@ -702,6 +702,10 @@ body.pdf-captura .ma-pc-terms:not([hidden]){display:block;break-before:auto;page
           <input type="checkbox" id="chk-regular" onchange="_seleccionarTipoTramite('regular',this)" style="accent-color:#60a5fa;cursor:pointer;">
           Regularización
         </label>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:10px;color:rgba(255,255,255,.65);padding:6px 7px;background:rgba(37,99,235,.10);border-radius:5px;border:1px solid rgba(96,165,250,.22);">
+          <input type="checkbox" id="chk-traspaso" onchange="_seleccionarTraspaso()" style="accent-color:#60a5fa;cursor:pointer;">
+          Traspaso
+        </label>
       </div>
 
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:11px;color:rgba(255,255,255,.75);padding:8px 10px;background:rgba(176,125,46,.1);border-radius:5px;border:1px solid rgba(176,125,46,.3);">
@@ -718,7 +722,7 @@ body.pdf-captura .ma-pc-terms:not([hidden]){display:block;break-before:auto;page
       </div>
 
       <div style="font-size:9px;color:rgba(255,255,255,.32);line-height:1.45;padding:2px 3px;">
-        Para Impacto Vecinal o Zonal selecciona Apertura o Regularización. Nunca se aplican ambas al mismo tiempo.
+        Para Impacto Vecinal o Zonal selecciona Apertura o Regularización. No se aplican ambas al mismo tiempo. Traspaso puede combinarse con cualquiera de las dos.
       </div>
 
       <button type="button" onclick="_aplicarPaqueteAutomatico(true)" style="margin-top:2px;width:100%;padding:7px 9px;border-radius:6px;border:1px solid rgba(96,165,250,.28);background:rgba(37,99,235,.10);color:#93c5fd;font-size:10px;font-weight:700;cursor:pointer;">↻ Actualizar conceptos automáticos</button>
@@ -1274,6 +1278,27 @@ function getApertura(){
   return null;
 }
 
+function esTraspaso(){
+  return !!document.getElementById("chk-traspaso")?.checked;
+}
+
+function _sincronizarCesionTraspaso(){
+  const id="auto_civil_cesion_derechos";
+  if(!esTraspaso()){
+    items=items.filter(x=>x.id!==id);
+    return;
+  }
+  if(!items.some(x=>x.id===id)){
+    items.push(_areaItem({id,s:"Contratos",n:"Oficio de cesión de derechos",t:15000},"civil"));
+  }
+}
+
+function _seleccionarTraspaso(){
+  _sincronizarCesionTraspaso();
+  rdDatos();
+  render();
+}
+
 function _seleccionarTipoTramite(tipo,el){
   const ap=document.getElementById("chk-apertura");
   const re=document.getElementById("chk-regular");
@@ -1291,6 +1316,7 @@ function getTagsClasificacion(){
   if(document.getElementById("chk-zonal")&&document.getElementById("chk-zonal").checked)tags.push("Impacto Zonal");
   if(document.getElementById("chk-apertura")&&document.getElementById("chk-apertura").checked)tags.push("Apertura");
   if(document.getElementById("chk-regular")&&document.getElementById("chk-regular").checked)tags.push("Regularización");
+  if(esTraspaso())tags.push("Traspaso");
   return tags;
 }
 
@@ -1352,7 +1378,7 @@ function _seleccionarImpacto(tipo,el){
     }
     _aplicarPaqueteAutomatico(true);
   }else{
-    items=items.filter(x=>!x._autoPack);
+    items=items.filter(x=>!x._autoPack || (x.id==="auto_civil_cesion_derechos" && esTraspaso()));
     render();
   }
 }
@@ -1729,7 +1755,11 @@ function _dedupeAutoNombres(nuevos){
 
 function _aplicarPaqueteAutomatico(mostrarAviso=true){
   const tipo=_impactoActivo();
-  if(!tipo)return;
+  if(!tipo){
+    _sincronizarCesionTraspaso();
+    render();
+    return;
+  }
   const m2=_m2Actual(),aforo=_aforoActual();
   if(!m2){
     if(mostrarAviso)alert('Indique los metros cuadrados en "Giro / Superficie".');
@@ -1740,7 +1770,6 @@ function _aplicarPaqueteAutomatico(mostrarAviso=true){
   if(tipo==="vecinal"||tipo==="zonal"){
     p.push(_areaItem({id:"auto_"+tipo+"_predial",s:"Constancias",n:"Constancia de no adeudos predial",d:228},"giros"));
     p.push(_areaItem({id:"auto_"+tipo+"_agua",s:"Constancias",n:"Constancia de no adeudos agua",d:228},"giros"));
-    p.push(_areaItem({id:"auto_civil_cesion_derechos",s:"Contratos",n:"Honorarios por elaboración de contrato de cesión de derechos",t:15000},"civil"));
   }
   p.push(_vbAutomatico(tipo,m2));
 
@@ -1764,6 +1793,7 @@ function _aplicarPaqueteAutomatico(mostrarAviso=true){
   if(tipo==="zonal")p.push(..._ambientalAuto("auto_zonal_amb",true));
 
   _dedupeAutoNombres(p);
+  _sincronizarCesionTraspaso();
   render();
   if(mostrarAviso && typeof mostrarToastCliente==="function")mostrarToastCliente("✓ Paquete automático actualizado");
 }
@@ -3851,6 +3881,7 @@ async function guardarPDFEnFolio(){
     esIguala:document.getElementById("chk-iguala").checked,
     impacto:(getImpacto()||{}).value||null,
     apertura:(getApertura()||{}).value||null,
+    traspaso:esTraspaso(),
     esNuevo:document.getElementById("chk-nuevo").checked,
     savedAt:new Date().toLocaleString("es-MX")
   };
@@ -3902,6 +3933,7 @@ async function descargarPDF(){
       esIguala:document.getElementById("chk-iguala").checked,
       impacto:(getImpacto()||{}).value||null,
       apertura:(getApertura()||{}).value||null,
+      traspaso:esTraspaso(),
       esNuevo:document.getElementById("chk-nuevo").checked,
       savedAt:new Date().toLocaleString("es-MX")
     };
@@ -4218,6 +4250,7 @@ async function guardarFolioEnRegistry(){
     status:"pendiente",esNuevo,
     impacto:getImpacto()?getImpacto().value:null,
     apertura:getApertura()?getApertura().value:null,
+    traspaso:esTraspaso(),
     total:items.reduce((s,i)=>s+i.d+i.t+i.h,0),
     isComplementaria:!!currentFolio&&currentFolio.includes("-C"),
     _m:_mNuevo()
@@ -4411,7 +4444,7 @@ function renderFolioList(){
       '<div><strong style="font-size:10px;color:var(--gold);">'+_escHtml(f.folio||"")+'</strong>'+aliasHtml+aliasBtn+compBadge+pdfBadge+pcBadge+archivedBadge+
       '<br><span style="font-size:9px;color:var(--ink3);"><strong>Elaboración:</strong> '+fechaElab+'</span>'+
       '<br><span style="font-size:9px;color:var(--ink3);"><strong>Últ. modificación:</strong> '+fechaMod+'</span><br>'+areasStr+'</div>'+
-      '<div style="font-size:11px;">'+mxn(f.total||0)+'<br><span style="font-size:9px;color:var(--ink3);">'+(f.impacto||"")+(f.apertura?" · "+f.apertura:"")+'</span></div>'+
+      '<div style="font-size:11px;">'+mxn(f.total||0)+'<br><span style="font-size:9px;color:var(--ink3);">'+(f.impacto||"")+(f.apertura?" · "+f.apertura:"")+(f.traspaso?" · Traspaso":"")+'</span></div>'+
       selHtml+
       '<div style="display:flex;gap:4px;flex-wrap:wrap;">'+
         (f._archived
@@ -4590,6 +4623,7 @@ function _restaurarSnapshot(s,folio){
   document.getElementById("chk-zonal").checked=s.impacto==="zonal";
   document.getElementById("chk-apertura").checked=s.apertura==="apertura"||s.apertura==="apertura_regularizacion";
   document.getElementById("chk-regular").checked=s.apertura==="regularizacion";
+  document.getElementById("chk-traspaso").checked=s.traspaso===true;
   items=s.items?JSON.parse(JSON.stringify(s.items)).map(_normalizarAreaServicio):[];
   currentFolio=folio;
   document.getElementById("folio").textContent=currentFolio;
@@ -4607,6 +4641,7 @@ function abrirComplementaria(idx){
   const existingComps=folioRegistry.filter(f=>f.folio.startsWith(baseFolio+"-C")).length;
   currentFolio=baseFolio+"-C"+(existingComps>0?(existingComps+1):"");
   document.getElementById("folio").textContent=currentFolio;
+  document.getElementById("chk-traspaso").checked=false;
   items=[];render();
   // Pre-fill client info from base
   document.getElementById("c1").value=base.cliente;
@@ -4620,13 +4655,13 @@ function abrirComplementaria(idx){
 (function(){renderFolioList();})();
 
 function limpiar(){
-  if(!items.length&&!g("c1"))return;
+  if(!items.length&&!g("c1")&&!esTraspaso())return;
   if(!confirm("¿Limpiar toda la cotización?"))return;
   items=[];
   ["c1","c2","c3","c4","c5","c6","c7","c8","c9","notas"].forEach(id=>{document.getElementById(id).value="";});
   document.getElementById("selected-client").style.display="none";
   document.getElementById("chk-nuevo").checked=false;
-  ["chk-bajo","chk-vecinal","chk-zonal","chk-apertura","chk-regular"].forEach(id=>{const el=document.getElementById(id);if(el)el.checked=false;});
+  ["chk-bajo","chk-vecinal","chk-zonal","chk-apertura","chk-regular","chk-traspaso"].forEach(id=>{const el=document.getElementById(id);if(el)el.checked=false;});
   modoComplementaria=false;folioBaseComplementaria=null;
   currentFolio=null;
   sessionStorage.removeItem("ma_folio_solicitud_pendiente");
