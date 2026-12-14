@@ -1787,8 +1787,8 @@ function _proteccionCivilAuto(tipo,m2,aforo){
 }
 
 const _ambBase={
-  mau:{n:"Manifestación Ambiental Única con estudios de agua",h:19000},
-  ida:{n:"Informe de Desempeño Ambiental con estudios de agua",h:19000}
+  mau:{n:"(MAU) Manifestación Ambiental Única con estudios de Agua",h:19000},
+  ida:{n:"(IDA) Informe de Desempeño Ambiental con estudios de agua",h:19000}
 };
 const _ambNota="50% anticipo y 50% carga en plataforma";
 const _ambSufijos={ruidoD:"rd",ruidoN:"rn",nom43:"nom43",nra:"nra"};
@@ -1940,7 +1940,7 @@ function _abrirConfiguradorPaquete(){
           <div id="__auto_amb_wrap__" style="display:none;border-top:1px solid rgba(255,255,255,.08);padding-top:12px;">
             <label style="font-size:10px;color:rgba(255,255,255,.55);display:grid;gap:5px;">LICENCIA / GESTIÓN AMBIENTAL
               <select id="__auto_amb_tipo__" onchange="_mostrarOpcionesAmbientales(this.closest('#__modal_auto_paquete__'),this.value)" style="padding:10px;border-radius:6px;border:1px solid rgba(255,255,255,.13);background:#0d121a;color:#fff;font-size:13px;">
-                <option value="mau">Manifestación Ambiental Única con estudios de agua</option><option value="ida">Informe de Desempeño Ambiental con estudios de agua</option>
+                <option value="mau">(MAU) Manifestación Ambiental Única con estudios de Agua</option><option value="ida">(IDA) Informe de Desempeño Ambiental con estudios de agua</option>
               </select>
             </label>
             <div style="font-size:10px;color:rgba(255,255,255,.45);margin:10px 0 6px;">CONCEPTOS OPCIONALES</div><div data-amb-costo style="font-size:11px;color:#d1fae5;margin:4px 0 8px;"></div>
@@ -2012,7 +2012,7 @@ function abrirConfiguradorAmbiental(){
         <div style="padding:17px;display:grid;gap:12px;">
           <label style="font-size:10px;color:rgba(255,255,255,.55);display:grid;gap:5px;">TIPO
             <select id="__amb_tipo__" onchange="_mostrarOpcionesAmbientales(this.closest('#__modal_ambiental__'),this.value)" style="padding:10px;border-radius:6px;border:1px solid rgba(255,255,255,.13);background:#0d121a;color:#fff;font-size:13px;">
-              <option value="mau">Manifestación Ambiental Única con estudios de agua</option><option value="ida">Informe de Desempeño Ambiental con estudios de agua</option>
+              <option value="mau">(MAU) Manifestación Ambiental Única con estudios de Agua</option><option value="ida">(IDA) Informe de Desempeño Ambiental con estudios de agua</option>
             </select>
           </label>
           <div style="padding:10px;border-radius:7px;background:#0d121a;color:#d1fae5;font-size:11px;"><strong data-amb-costo></strong><br><span style="color:rgba(209,250,229,.68);">50% anticipo y 50% carga en plataforma.</span></div>
@@ -3332,8 +3332,8 @@ function _selectorHtmlServicio(it,idx){
   }
   if(it._selectorTipo==="ambiental"){
     return '<select onchange="_cambiarSelectorServicio('+idx+',\'ambiental\',this.value)" style="display:block;margin-top:7px;width:100%;max-width:330px;background:#fff;border:1px solid #15803d;border-radius:5px;padding:6px 8px;font-size:10px;color:#1a1f2e;font-weight:600;">'+
-      '<option value="mau" '+(it._opcion!=="ida"?"selected":"")+'>Manifestación Ambiental Única con estudios de agua</option>'+
-      '<option value="ida" '+(it._opcion==="ida"?"selected":"")+'>Informe de Desempeño Ambiental con estudios de agua</option>'+
+      '<option value="mau" '+(it._opcion!=="ida"?"selected":"")+'>(MAU) Manifestación Ambiental Única con estudios de Agua</option>'+
+      '<option value="ida" '+(it._opcion==="ida"?"selected":"")+'>(IDA) Informe de Desempeño Ambiental con estudios de agua</option>'+
     '</select>';
   }
   return "";
