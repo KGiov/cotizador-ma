@@ -725,6 +725,14 @@ body.pdf-captura .ma-pc-terms:not([hidden]){display:block;break-before:auto;page
         Para Impacto Vecinal o Zonal selecciona Apertura o Regularización. No se aplican ambas al mismo tiempo. Traspaso puede combinarse con cualquiera de las dos.
       </div>
 
+      <label id="tramite-impacto-wrap" hidden style="font-size:10px;color:#bfdbfe;">
+        Trámite de Impacto
+        <select id="tramite-impacto" aria-label="Trámite de Impacto" onchange="_cambiarTramiteImpacto(this.value)" style="display:block;margin-top:4px;width:100%;padding:6px;border:1px solid #60a5fa;border-radius:5px;background:#0d121a;color:#fff;">
+          <option value="">Selecciona el trámite</option>
+          <option value="apertura">Permiso nuevo</option>
+          <option value="regularizacion">Revalidación</option>
+        </select>
+      </label>
       <div id="paquete-pendiente" hidden style="background:rgba(96,165,250,.10);border:1px solid rgba(96,165,250,.25);border-radius:5px;padding:8px;color:#bfdbfe;font-size:11px;line-height:1.4;">
         <div id="paquete-pendiente-msg" role="status"></div>
         <div id="paquete-impactos" hidden style="margin-top:5px;">
@@ -1335,6 +1343,7 @@ function getTagsClasificacion(){
 let __autoCfg={
   suelo:"digital",
   sueloTramite:"emision",
+  permisoImpacto:"",
   ambientalTipo:"mau",
   ambientalEstudios:[]
 };
@@ -1453,6 +1462,42 @@ function _derechoImpacto2026(tipo,m2,tramite){
   return Math.round(total*100)/100;
 }
 
+function _tramiteImpacto(){
+  return __autoCfg.permisoImpacto||(getApertura()||{}).value||"";
+}
+
+function _nombrePermisoImpacto(tipo){
+  return tipo==="vecinal"?"Aviso de Impacto Vecinal":"Permiso de Impacto Zonal";
+}
+
+function _mostrarTramiteImpacto(){
+  const wrap=document.getElementById("tramite-impacto-wrap");
+  if(!wrap)return;
+  const tipo=_impactoActivo();
+  wrap.hidden=tipo!=="vecinal"&&tipo!=="zonal";
+  document.getElementById("tramite-impacto").value=wrap.hidden?"":_tramiteImpacto();
+}
+
+function _cambiarTramiteImpacto(valor){
+  __autoCfg.permisoImpacto=valor==="regularizacion"||valor==="apertura"?valor:"";
+  const tipo=_impactoActivo(),m2=_m2Actual();
+  if((tipo==="vecinal"||tipo==="zonal")&&m2>0){
+    const derechosId="auto_"+tipo+"_derechos_impacto";
+    const honorariosId="auto_"+tipo+"_hon_impacto";
+    const nuevos=_conceptosImpactoEconomicos(tipo,m2);
+    const previa=items.findIndex(x=>x.id===derechosId||x.id===honorariosId);
+    items=items.filter(x=>x.id!==derechosId&&x.id!==honorariosId);
+    const manualIdx=items.findIndex(x=>x._honImpactoDinamico&&!x._autoPack&&_normAuto(x.n).includes("impacto "+tipo));
+    if(manualIdx!==-1&&nuevos.length){
+      items[manualIdx]=_honorarioImpactoDinamico(tipo,_tramiteImpacto(),items[manualIdx]);
+      nuevos.pop();
+    }
+    items.splice(previa<0?items.length:previa,0,...nuevos);
+  }
+  rdDatos();
+  render();
+}
+
 function _esMiguelHidalgo(){
   const d=_normAuto(document.getElementById("c2")?.value||"");
   return d.includes("miguel hidalgo");
@@ -1479,10 +1524,10 @@ function _honorarioImpactoDinamico(tipo,tramite,baseItem){
   }else if(tipo==="zonal"){
     if(regular){
       h=30000;
-      nombre="Honorarios profesionales por revalidación de Aviso de Impacto Zonal";
+      nombre="Honorarios profesionales por revalidación de Permiso de Impacto Zonal";
     }else{
       h=60000;
-      nombre="Honorarios profesionales por apertura - Aviso de Impacto Zonal";
+      nombre="Honorarios profesionales por apertura - Permiso de Impacto Zonal";
     }
   }
 
@@ -1497,7 +1542,8 @@ function _honorarioImpactoDinamico(tipo,tramite,baseItem){
     aKey:aKey,
     al:(baseItem&&baseItem.al)||areaMeta.l,
     ab:(baseItem&&baseItem.ab)||areaMeta.b,
-    detalle:_m2TarifaImpacto(_m2Actual())+" m² · "+(regular?"Regularización":"Apertura"),
+    detalle:_m2TarifaImpacto(_m2Actual())+" m² · "+(regular?"Revalidación":tipo==="bajo"?"Apertura":"Permiso nuevo"),
+    _permisoImpacto:tramite,
     _honImpactoDinamico:true
   });
 }
@@ -1532,8 +1578,8 @@ function _abrirSelectorHonorarioImpacto(baseItem){
           </label>
           <label style="font-size:10px;color:rgba(255,255,255,.5);display:grid;gap:5px;">TRÁMITE
             <select id="__hon_tramite__" style="padding:10px;border:1px solid rgba(255,255,255,.14);border-radius:6px;background:#0d121a;color:#fff;">
-              <option value="apertura">Apertura</option>
-              <option value="regularizacion">Regularización / Revalidación</option>
+              <option value="apertura">Permiso nuevo</option>
+              <option value="regularizacion">Revalidación</option>
             </select>
           </label>
           <div style="font-size:10px;color:rgba(255,255,255,.4);line-height:1.5;">
@@ -1553,8 +1599,7 @@ function _abrirSelectorHonorarioImpacto(baseItem){
 
   const tipoActivo=_impactoActivo();
   if(tipoActivo)document.getElementById("__hon_tipo__").value=tipoActivo;
-  const tr=(getApertura()||{}).value;
-  if(tr)document.getElementById("__hon_tramite__").value=tr;
+  document.getElementById("__hon_tramite__").value=_tramiteImpacto()||"apertura";
 
   modal.style.display="flex";
 }
@@ -1572,6 +1617,7 @@ function _confirmarHonorarioImpacto(){
   if(ap)ap.checked=tramite==="apertura";
   if(re)re.checked=tramite==="regularizacion";
 
+  __autoCfg.permisoImpacto=tipo==="bajo"?"":tramite;
   const it=_honorarioImpactoDinamico(tipo,tramite,modal.__baseItem||{});
   items.push(it);
   modal.style.display="none";
@@ -1601,9 +1647,9 @@ function _resolverHonorarioAperturaAlAgregar(it){
   }
 
   const tipo=_impactoActivo();
-  const tramite=(getApertura()||{}).value||"";
+  const tramite=tipo==="bajo"?(getApertura()||{}).value:_tramiteImpacto();
 
-  // Si falta Tipo de Impacto o Apertura/Regularización, preguntar.
+  // Si faltan el tipo de impacto o el trámite, preguntar.
   if(!tipo || !tramite){
     _abrirSelectorHonorarioImpacto(it);
     return true;
@@ -1619,7 +1665,7 @@ function _resolverHonorarioAperturaAlAgregar(it){
 
 function _conceptosImpactoEconomicos(tipo,m2){
   if(tipo!=="vecinal"&&tipo!=="zonal")return [];
-  const tr=(getApertura()||{}).value||"";
+  const tr=_tramiteImpacto();
   if(!tr)return [];
 
   const regular=tr==="regularizacion";
@@ -1632,12 +1678,13 @@ function _conceptosImpactoEconomicos(tipo,m2){
     id:"auto_"+tipo+"_derechos_impacto",
     s:"Derechos de Impacto "+tipoTxt,
     n:regular
-      ? "Derechos por Revalidación de Aviso de Impacto "+tipoTxt
-      : "Derechos por Aviso de Impacto "+tipoTxt,
+      ? "Derechos por Revalidación de "+_nombrePermisoImpacto(tipo)
+      : "Derechos por "+_nombrePermisoImpacto(tipo),
     d:derecho,
-    detalle:m2Tarifa+" m² tarifarios · "+(regular?"Revalidación":"Permiso nuevo"),
+    _permisoImpacto:tr,
+    detalle:m2Tarifa+" m² tarifarios · "+(regular?"Revalidación":"Permiso nuevo")+" · Tarifa 2026",
     nota:m2RealRedondeado>300
-      ? "Tope tarifario del Aviso de Impacto aplicado a 300 m²"
+      ? "Tope tarifario de derechos aplicado a 300 m²"
       : (m2Tarifa!==Number(m2)?"Superficie redondeada hacia arriba para el cálculo de derechos":"")
   },"giros");
 
@@ -1808,7 +1855,7 @@ function _dedupeAutoNombres(nuevos){
   const tipo=_impactoActivo();
   const manual=items.filter(x=>{
     if(x._autoPack)return false;
-    if((tipo==="vecinal"||tipo==="zonal") && getApertura() && _esHonorarioAperturaGenericoNombre(x.n))return false;
+    if((tipo==="vecinal"||tipo==="zonal") && _tramiteImpacto() && _esHonorarioAperturaGenericoNombre(x.n))return false;
     return true;
   });
   const names=new Set(manual.map(x=>_normAuto(x.n)));
@@ -3448,6 +3495,7 @@ function initDragDrop(){
 }
 
 function rdDatos(){
+  _mostrarTramiteImpacto();
   _mostrarRequisitoPaquete();
   const n=g("c1"),dom=g("c2"),giro=g("c3"),sol=g("c4"),tel=g("c5"),email=g("c6"),rfc=g("c7");
   const asunto=document.getElementById("c8")?document.getElementById("c8").value.trim():"";
@@ -3977,6 +4025,7 @@ async function guardarPDFEnFolio(){
     impacto:(getImpacto()||{}).value||null,
     apertura:(getApertura()||{}).value||null,
     traspaso:esTraspaso(),
+    permisoImpacto:__autoCfg.permisoImpacto,
     esNuevo:document.getElementById("chk-nuevo").checked,
     savedAt:new Date().toLocaleString("es-MX")
   };
@@ -4029,6 +4078,7 @@ async function descargarPDF(){
       impacto:(getImpacto()||{}).value||null,
       apertura:(getApertura()||{}).value||null,
       traspaso:esTraspaso(),
+      permisoImpacto:__autoCfg.permisoImpacto,
       esNuevo:document.getElementById("chk-nuevo").checked,
       savedAt:new Date().toLocaleString("es-MX")
     };
@@ -4720,6 +4770,7 @@ function _restaurarSnapshot(s,folio){
   document.getElementById("chk-regular").checked=s.apertura==="regularizacion";
   document.getElementById("chk-traspaso").checked=s.traspaso===true;
   items=s.items?JSON.parse(JSON.stringify(s.items)).map(_normalizarAreaServicio):[];
+  __autoCfg.permisoImpacto=s.permisoImpacto==="regularizacion"||s.permisoImpacto==="apertura"?s.permisoImpacto:"";
   const suelo=items.find(x=>x._autoPack&&x._selectorTipo==="suelo");
   __autoCfg.suelo=suelo?._opcion==="fisico"?"fisico":"digital";
   __autoCfg.sueloTramite=suelo?._sueloTramite==="refrendo"?"refrendo":"emision";
@@ -4743,6 +4794,7 @@ function abrirComplementaria(idx){
   currentFolio=baseFolio+"-C"+(existingComps>0?(existingComps+1):"");
   document.getElementById("folio").textContent=currentFolio;
   document.getElementById("chk-traspaso").checked=false;
+  __autoCfg.permisoImpacto="";
   __autoCfg.suelo="digital";
   __autoCfg.sueloTramite="emision";
   __autoCfg.ambientalTipo="mau";
@@ -4762,6 +4814,7 @@ function abrirComplementaria(idx){
 function limpiar(){
   if(!items.length&&!g("c1")&&!esTraspaso())return;
   if(!confirm("¿Limpiar toda la cotización?"))return;
+  __autoCfg.permisoImpacto="";
   __autoCfg.suelo="digital";
   __autoCfg.sueloTramite="emision";
   __autoCfg.ambientalTipo="mau";
