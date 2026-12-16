@@ -1053,6 +1053,7 @@ body.pdf-captura .ma-pc-terms:not([hidden]){display:block;break-before:auto;page
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
         Descargar PDF
       </button>
+      <button class="btn-g" onclick="descargarPDF(true)" title="Abrir el diálogo de impresión" style="color:#fff;border-color:rgba(255,255,255,.2);font-size:10px;">Imprimir</button>
     </div>
   </div>
 
@@ -4041,7 +4042,7 @@ function _nombreCotizacion(){
   if(!n)return (currentFolio||"COTIZACION")+".pdf";
   return n+(asunto?" - "+asunto:"")+".pdf";
 }
-async function descargarPDF(){
+async function descargarPDF(soloImprimir=false){
   _normalizarDOMUTF8(document.body);
   setMode("view");
 
@@ -4089,12 +4090,12 @@ async function descargarPDF(){
   }
   // ─────────────────────────────────────────────────────────────
 
-  if(adjuntoFile){
-    // Con adjunto: generamos los bytes del PDF vía html2pdf y fusionamos
+  if(!soloImprimir && typeof html2pdf==="function"){
+    // Generar desde la misma vista oficial; fusionar únicamente cuando hay anexo.
     const toastGen=document.createElement("div");
     toastGen.id="__gen_toast__";
     toastGen.style.cssText="position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#2563a8;color:#fff;padding:10px 20px;border-radius:20px;font-size:12px;font-weight:600;z-index:9999;box-shadow:0 4px 16px rgba(0,0,0,.2);";
-    toastGen.textContent="Generando y fusionando PDF…";
+    toastGen.textContent=adjuntoFile?"Generando y fusionando PDF…":"Generando PDF…";
     document.body.appendChild(toastGen);
 
     document.body.classList.add("pdf-neutro");
@@ -4129,7 +4130,7 @@ async function descargarPDF(){
     return;
   }
 
-  // Sin adjunto: flujo normal de impresión
+  // Impresión manual o alternativa si el generador no está disponible.
   imprimirComoFallback();
 }
 
